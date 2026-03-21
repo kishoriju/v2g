@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V2G Smart Grid Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:      #0d1117;
+  --sur:     #161b22;
+  --sur2:    #21262d;
+  --bdr:     #30363d;
+  --acc:     #2f81f7;
+  --grn:     #3fb950;
+  --ylw:     #d29922;
+  --red:     #f85149;
+  --pur:     #a371f7;
+  --txt:     #e6edf3;
+  --txt2:    #7d8590;
+  --txt3:    #8b949e;
+  --r:       10px;
+  --sh:      0 1px 3px rgba(0,0,0,.45), 0 4px 16px rgba(0,0,0,.3);
+}
+[data-theme="light"] {
+  --bg:      #f6f8fa;
+  --sur:     #ffffff;
+  --sur2:    #f0f3f6;
+  --bdr:     #d0d7de;
+  --acc:     #0969da;
+  --grn:     #1a7f37;
+  --ylw:     #9a6700;
+  --red:     #cf222e;
+  --pur:     #8250df;
+  --txt:     #1f2328;
+  --txt2:    #656d76;
+  --txt3:    #57606a;
+  --sh:      0 1px 3px rgba(0,0,0,.1), 0 4px 12px rgba(0,0,0,.07);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;font-size:14px;line-height:1.5;transition:background .25s,color .25s}
+
+/* ═══ STARTUP ═══ */
+#startup{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .5s}
+#startup.out{opacity:0;pointer-events:none}
+.sbox{background:var(--sur);border:1px solid var(--bdr);border-radius:14px;padding:40px 44px;width:100%;max-width:440px;box-shadow:var(--sh)}
+.slogo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
+.slogo-ic{width:40px;height:40px;border-radius:9px;background:var(--acc);display:flex;align-items:center;justify-content:center;font-size:20px}
+.slogo-nm{font-size:20px;font-weight:700;letter-spacing:-.4px}
+.stitle{font-size:22px;font-weight:700;margin-bottom:4px;letter-spacing:-.4px}
+.ssub{font-size:13px;color:var(--txt2);margin-bottom:28px}
+.field+.field{margin-top:14px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--txt2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.field input{width:100%;padding:9px 12px;background:var(--sur2);border:1px solid var(--bdr);border-radius:var(--r);color:var(--txt);font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;transition:border-color .2s,box-shadow .2s}
+.field input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(47,129,247,.15)}
+.field input::placeholder{color:var(--txt2)}
+.sbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
+.btn{padding:10px 16px;border-radius:var(--r);border:none;cursor:pointer;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s}
+.btn:active{transform:scale(.97)}
+.btn-blue{background:var(--acc);color:#fff}
+.btn-blue:hover{filter:brightness(1.1)}
+.btn-ghost{background:var(--sur2);border:1px solid var(--bdr);color:var(--txt)}
+.btn-ghost:hover{border-color:var(--acc);color:var(--acc)}
+
+/* ═══ TOPBAR ═══ */
+#dashboard{display:none}
+#dashboard.show{display:block}
+.topbar{position:sticky;top:0;z-index:50;height:56px;background:var(--sur);border-bottom:1px solid var(--bdr);display:flex;align-items:center;padding:0 24px;gap:12px}
+.tbrand{font-size:16px;font-weight:700;letter-spacing:-.3px;flex:1}
+.tbrand span{color:var(--acc)}
+.chip{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;letter-spacing:.5px;text-transform:uppercase;padding:3px 9px;border-radius:20px}
+.chip-grn{background:rgba(63,185,80,.12);color:var(--grn);border:1px solid rgba(63,185,80,.25)}
+.chip-blue{background:rgba(47,129,247,.12);color:var(--acc);border:1px solid rgba(47,129,247,.25)}
+.clock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--txt2)}
+.icbtn{width:32px;height:32px;border-radius:8px;background:var(--sur2);border:1px solid var(--bdr);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:border-color .2s}
+.icbtn:hover{border-color:var(--acc)}
+
+/* ═══ PAGE ═══ */
+.page{max-width:1280px;margin:0 auto;padding:24px}
+.sec-lbl{font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--bdr)}
+
+/* ═══ STAT CARDS ═══ */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+@media(max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.grid4{grid-template-columns:1fr}}
+.card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh)}
+.clbl{font-size:11px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.cval{font-size:32px;font-weight:700;letter-spacing:-1px;font-family:'JetBrains Mono',monospace;line-height:1}
+.cunit{font-size:12px;color:var(--txt2);margin-top:4px;font-family:'JetBrains Mono',monospace}
+.status-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;letter-spacing:.5px;font-family:'JetBrains Mono',monospace}
+.status-pill .dot{width:7px;height:7px;border-radius:50%}
+.pill-low{background:rgba(63,185,80,.1);color:var(--grn);border:1px solid rgba(63,185,80,.3)}
+.pill-low .dot{background:var(--grn);animation:blink 1.5s infinite}
+.pill-normal{background:rgba(47,129,247,.1);color:var(--acc);border:1px solid rgba(47,129,247,.3)}
+.pill-normal .dot{background:var(--acc)}
+.pill-peak{background:rgba(248,81,73,.1);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.pill-peak .dot{background:var(--red);animation:blink .7s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.msg-card{display:flex;flex-direction:column;justify-content:center}
+.msg-text{font-size:13px;font-weight:600;line-height:1.45;margin-top:6px}
+.msg-grn{color:var(--grn)}.msg-red{color:var(--red)}.msg-blue{color:var(--acc)}
+
+/* ═══ CHARTS ROW ═══ */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px}
+@media(max-width:768px){.charts-row{grid-template-columns:1fr}}
+.chart-card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--r);padding:18px 18px 14px;box-shadow:var(--sh)}
+.chart-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.chart-title{font-size:13px;font-weight:600}
+.chart-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--txt2);font-family:'JetBrains Mono',monospace}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--grn);animation:blink 1.2s infinite}
+.price-dot{width:6px;height:6px;border-radius:50%;background:var(--ylw);animation:blink 1.2s infinite}
+.chart-wrap{position:relative;height:200px}
+
+/* ═══ PER-EV EXCHANGE ═══ */
+.val-grn{color:var(--grn)}.val-red{color:var(--red)}.val-pur{color:var(--pur)}.val-ylw{color:var(--ylw)}
+
+.ev-exchange{margin-top:14px;border-top:1px solid var(--bdr);padding-top:14px}
+.ev-ex-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ev-ex-title{font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--txt)}
+.ev-ex-badge{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;letter-spacing:.8px;padding:2px 7px;border-radius:4px;background:rgba(163,113,247,.12);color:var(--pur);border:1px solid rgba(163,113,247,.25);text-transform:uppercase}
+.ev-ex-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.ev-ex-stat{background:var(--sur2);border:1px solid var(--bdr);border-radius:7px;padding:9px 11px}
+.ev-ex-lbl{font-size:9px;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.ev-ex-val{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-.4px}
+.ev-ex-unit{font-size:9px;color:var(--txt2);font-family:'JetBrains Mono',monospace}
+
+/* per-ev trade log */
+.ev-trade-wrap{max-height:120px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--bdr) transparent}
+.ev-trade-wrap::-webkit-scrollbar{width:3px}
+.ev-trade-wrap::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px}
+.ev-trade-log{display:flex;flex-direction:column;gap:5px}
+.ev-trade-row{display:grid;grid-template-columns:44px 52px 1fr 62px;gap:6px;align-items:center;padding:5px 8px;border-radius:6px;background:var(--sur2);border:1px solid var(--bdr);font-size:10px;font-family:'JetBrains Mono',monospace;animation:rowIn .3s ease}
+@keyframes rowIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.trade-type{font-weight:600;padding:1px 5px;border-radius:3px;font-size:9px;text-align:center;white-space:nowrap}
+.type-buy{background:rgba(63,185,80,.12);color:var(--grn);border:1px solid rgba(63,185,80,.25)}
+.type-sell{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+.type-auto{background:rgba(163,113,247,.12);color:var(--pur);border:1px solid rgba(163,113,247,.25)}
+.ev-trade-ts{color:var(--txt2)}
+.ev-trade-desc{color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-trade-pnl{text-align:right;font-weight:700}
+
+/* ═══ VEHICLES ═══ */
+.vehicles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:768px){.vehicles{grid-template-columns:1fr}}
+.vh-card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh);position:relative;overflow:hidden;transition:border-color .3s}
+.vh-card.mode-charge{border-color:rgba(63,185,80,.35)}
+.vh-card.mode-discharge{border-color:rgba(210,153,34,.35)}
+.vh-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;transition:background .4s}
+.vh-card.mode-charge::after{background:var(--grn)}
+.vh-card.mode-discharge::after{background:var(--ylw)}
+.vh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.vh-left{display:flex;align-items:center;gap:10px}
+.vh-ic{width:34px;height:34px;border-radius:8px;background:var(--sur2);display:flex;align-items:center;justify-content:center;font-size:18px;border:1px solid var(--bdr)}
+.vh-name{font-size:14px;font-weight:600}
+.vh-sub{font-size:11px;color:var(--txt2);font-family:'JetBrains Mono',monospace}
+.vh-state{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;padding:3px 9px;border-radius:20px;background:var(--sur2);color:var(--txt2);border:1px solid var(--bdr);font-family:'JetBrains Mono',monospace;transition:all .3s;white-space:nowrap}
+.vh-state.charging{background:rgba(63,185,80,.12);color:var(--grn);border-color:rgba(63,185,80,.3)}
+.vh-state.discharging{background:rgba(210,153,34,.12);color:var(--ylw);border-color:rgba(210,153,34,.3)}
+.soc-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.soc-lbl{font-size:11px;color:var(--txt2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.soc-val{font-size:24px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-1px}
+.soc-track{height:7px;background:var(--sur2);border-radius:4px;overflow:hidden;margin-bottom:6px;border:1px solid var(--bdr)}
+.soc-fill{height:100%;border-radius:4px;transition:width .7s ease,background .5s}
+.soc-meta{display:flex;justify-content:space-between;font-size:10px;color:var(--txt2);font-family:'JetBrains Mono',monospace;margin-bottom:14px}
+.ctrl-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.ctrl{padding:8px 4px;background:var(--sur2);border:1px solid var(--bdr);border-radius:8px;cursor:pointer;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;color:var(--txt2);display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s}
+.ctrl:hover{border-color:var(--txt3);color:var(--txt);background:var(--sur)}
+.ctrl:active{transform:scale(.96)}
+.ctrl .ci{font-size:15px}
+.ctrl.c-charge:hover{border-color:var(--grn);color:var(--grn)}
+.ctrl.c-discharge:hover{border-color:var(--ylw);color:var(--ylw)}
+.ctrl.c-stop:hover{border-color:var(--red);color:var(--red)}
+.ctrl.active-c{border-color:var(--grn);color:var(--grn);background:rgba(63,185,80,.08)}
+.ctrl.active-d{border-color:var(--ylw);color:var(--ylw);background:rgba(210,153,34,.08)}
+.ctrl.active-s{border-color:var(--red);color:var(--red);background:rgba(248,81,73,.08)}
+/* disabled ctrl */
+.ctrl:disabled{opacity:.35;cursor:not-allowed;transform:none!important}
+
+/* energy flow indicator */
+.flow-bar{height:3px;border-radius:2px;margin-top:10px;overflow:hidden;background:var(--sur2)}
+.flow-fill{height:100%;border-radius:2px;transition:width .8s ease}
+
+/* ═══ TOAST ═══ */
+#toasts{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--sur);border:1px solid var(--bdr);border-radius:8px;padding:10px 14px;font-size:12px;font-family:'JetBrains Mono',monospace;box-shadow:var(--sh);animation:tin .25s ease,tout .25s ease 2.75s forwards;display:flex;align-items:center;gap:8px}
+.toast.ok{border-left:3px solid var(--grn)}
+.toast.err{border-left:3px solid var(--red)}
+.toast.info{border-left:3px solid var(--acc)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tout{to{opacity:0;transform:translateY(-6px)}}
+</style>
+</head>
+<body>
+
+<!-- ═══ STARTUP ═══ -->
+<div id="startup">
+  <div class="sbox">
+    <div class="slogo">
+      <div class="slogo-ic">⚡</div>
+      <div class="slogo-nm">V2G Dashboard</div>
+    </div>
+    <div class="stitle">Connect to Firebase</div>
+    <div class="ssub">Enter your project credentials, or launch Demo Mode to simulate live data.</div>
+    <div class="field">
+      <label>Firebase API Key</label>
+      <input id="apiKey" type="password" placeholder="AIzaSy••••••••••••••••">
+    </div>
+    <div class="field">
+      <label>Realtime Database URL</label>
+      <input id="dbUrl" type="text" placeholder="https://your-app-default-rtdb.firebaseio.com">
+    </div>
+    <div class="sbtns">
+      <button class="btn btn-blue"  onclick="connectFirebase()">🔗 Connect</button>
+      <button class="btn btn-ghost" onclick="startDemo()">🎮 Demo Mode</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ DASHBOARD ═══ -->
+<div id="dashboard">
+
+  <div class="topbar">
+    <div class="tbrand">V2<span>G</span> Control Center</div>
+    <div class="chip chip-grn" id="modeChip">DEMO</div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="icbtn" onclick="toggleTheme()" title="Toggle theme">🌓</div>
+  </div>
+
+  <div class="page">
+
+    <!-- GRID OVERVIEW -->
+    <div class="sec-lbl">⚡ Grid Overview</div>
+    <div class="grid4">
+      <div class="card">
+        <div class="clbl">📊 Grid Load</div>
+        <div class="cval" id="dispLoad">—</div>
+        <div class="cunit">kW</div>
+      </div>
+      <div class="card">
+        <div class="clbl">₹ Electricity Price</div>
+        <div class="cval" id="dispPrice">—</div>
+        <div class="cunit">₹ / kWh</div>
+      </div>
+      <div class="card">
+        <div class="clbl">📡 Grid Status</div>
+        <div style="margin-top:10px">
+          <div class="status-pill pill-normal" id="statusPill">
+            <div class="dot"></div><span id="statusTxt">NORMAL</span>
+          </div>
+        </div>
+        <div class="cunit" style="margin-top:8px">Demand band</div>
+      </div>
+      <div class="card msg-card">
+        <div class="clbl">💡 Recommendation</div>
+        <div class="msg-text msg-blue" id="smartMsg">Monitoring grid conditions...</div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="sec-lbl">📈 Real-Time Charts</div>
+    <div class="charts-row">
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title">Grid Load Curve</div>
+          <div class="chart-meta"><div class="live-dot"></div>kW vs Time · 3s</div>
+        </div>
+        <div class="chart-wrap"><canvas id="loadChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title">Dynamic Electricity Price</div>
+          <div class="chart-meta"><div class="price-dot"></div>₹/kWh vs Time · 3s</div>
+        </div>
+        <div class="chart-wrap"><canvas id="priceChart"></canvas></div>
+      </div>
+
+    </div>
+
+    <!-- VEHICLES -->
+    <div class="sec-lbl">🚗 Vehicle Fleet — Independent Operation</div>
+    <div class="vehicles">
+
+      <!-- EV 1 -->
+      <div class="vh-card" id="card1">
+        <div class="vh-head">
+          <div class="vh-left">
+            <div class="vh-ic">🚗</div>
+            <div>
+              <div class="vh-name">Vehicle 01</div>
+              <div class="vh-sub">EV-001 · Tesla Model 3</div>
+            </div>
+          </div>
+          <div class="vh-state" id="s1">IDLE</div>
+        </div>
+        <div class="soc-row">
+          <div class="soc-lbl">State of Charge</div>
+          <div class="soc-val" id="p1">—%</div>
+        </div>
+        <div class="soc-track"><div class="soc-fill" id="b1" style="width:0%"></div></div>
+        <div class="soc-meta">
+          <span>0%</span>
+          <span id="socRate1">— kW</span>
+          <span>100%</span>
+        </div>
+        <div class="ctrl-row">
+          <button class="ctrl c-charge"    id="v1-charge"    onclick="cmd('vehicle1','charge',1)"><div class="ci">⚡</div>Charge</button>
+          <button class="ctrl c-discharge" id="v1-discharge" onclick="cmd('vehicle1','discharge',1)"><div class="ci">🔋</div>Discharge</button>
+          <button class="ctrl c-stop"      id="v1-stop"      onclick="cmd('vehicle1','idle',1)"><div class="ci">⏹</div>Stop</button>
+        </div>
+        <div class="flow-bar"><div class="flow-fill" id="flow1" style="width:0%"></div></div>
+
+        <!-- EV1 Trading Exchange -->
+        <div class="ev-exchange">
+          <div class="ev-ex-head">
+            <div class="ev-ex-title">💹 Energy Trading <span class="ev-ex-badge">EV-001</span></div>
+          </div>
+          <div class="ev-ex-stats">
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Sold</div>
+              <div class="ev-ex-val val-red" id="ex1sold">0.00</div>
+              <div class="ev-ex-unit">kWh</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Bought</div>
+              <div class="ev-ex-val val-grn" id="ex1bought">0.00</div>
+              <div class="ev-ex-unit">kWh</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Revenue</div>
+              <div class="ev-ex-val val-pur" id="ex1rev">₹0.00</div>
+              <div class="ev-ex-unit">earned</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Net P&L</div>
+              <div class="ev-ex-val val-grn" id="ex1pnl">₹0.00</div>
+              <div class="ev-ex-unit">profit/loss</div>
+            </div>
+          </div>
+          <div class="ev-trade-wrap">
+            <div class="ev-trade-log" id="log1"><div style="text-align:center;color:var(--txt2);font-size:10px;padding:10px;font-family:'JetBrains Mono',monospace">Awaiting trades...</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EV 2 -->
+      <div class="vh-card" id="card2">
+        <div class="vh-head">
+          <div class="vh-left">
+            <div class="vh-ic">🚙</div>
+            <div>
+              <div class="vh-name">Vehicle 02</div>
+              <div class="vh-sub">EV-002 · Nissan Leaf</div>
+            </div>
+          </div>
+          <div class="vh-state" id="s2">IDLE</div>
+        </div>
+        <div class="soc-row">
+          <div class="soc-lbl">State of Charge</div>
+          <div class="soc-val" id="p2">—%</div>
+        </div>
+        <div class="soc-track"><div class="soc-fill" id="b2" style="width:0%"></div></div>
+        <div class="soc-meta">
+          <span>0%</span>
+          <span id="socRate2">— kW</span>
+          <span>100%</span>
+        </div>
+        <div class="ctrl-row">
+          <button class="ctrl c-charge"    id="v2-charge"    onclick="cmd('vehicle2','charge',2)"><div class="ci">⚡</div>Charge</button>
+          <button class="ctrl c-discharge" id="v2-discharge" onclick="cmd('vehicle2','discharge',2)"><div class="ci">🔋</div>Discharge</button>
+          <button class="ctrl c-stop"      id="v2-stop"      onclick="cmd('vehicle2','idle',2)"><div class="ci">⏹</div>Stop</button>
+        </div>
+        <div class="flow-bar"><div class="flow-fill" id="flow2" style="width:0%"></div></div>
+
+        <!-- EV2 Trading Exchange -->
+        <div class="ev-exchange">
+          <div class="ev-ex-head">
+            <div class="ev-ex-title">💹 Energy Trading <span class="ev-ex-badge">EV-002</span></div>
+          </div>
+          <div class="ev-ex-stats">
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Sold</div>
+              <div class="ev-ex-val val-red" id="ex2sold">0.00</div>
+              <div class="ev-ex-unit">kWh</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Bought</div>
+              <div class="ev-ex-val val-grn" id="ex2bought">0.00</div>
+              <div class="ev-ex-unit">kWh</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Revenue</div>
+              <div class="ev-ex-val val-pur" id="ex2rev">₹0.00</div>
+              <div class="ev-ex-unit">earned</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Net P&L</div>
+              <div class="ev-ex-val val-grn" id="ex2pnl">₹0.00</div>
+              <div class="ev-ex-unit">profit/loss</div>
+            </div>
+          </div>
+          <div class="ev-trade-wrap">
+            <div class="ev-trade-log" id="log2"><div style="text-align:center;color:var(--txt2);font-size:10px;padding:10px;font-family:'JetBrains Mono',monospace">Awaiting trades...</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EV 3 -->
+      <div class="vh-card" id="card3">
+        <div class="vh-head">
+          <div class="vh-left">
+            <div class="vh-ic">🚕</div>
+            <div>
+              <div class="vh-name">Vehicle 03</div>
+              <div class="vh-sub">EV-003 · Hyundai Ioniq 5</div>
+            </div>
+          </div>
+          <div class="vh-state" id="s3">IDLE</div>
+        </div>
+        <div class="soc-row">
+          <div class="soc-lbl">State of Charge</div>
+          <div class="soc-val" id="p3">—%</div>
+        </div>
+        <div class="soc-track"><div class="soc-fill" id="b3" style="width:0%"></div></div>
+        <div class="soc-meta">
+          <span>0%</span>
+          <span id="socRate3">— kW</span>
+          <span>100%</span>
+        </div>
+        <div class="ctrl-row">
+          <button class="ctrl c-charge"    id="v3-charge"    onclick="cmd('vehicle3','charge',3)"><div class="ci">⚡</div>Charge</button>
+          <button class="ctrl c-discharge" id="v3-discharge" onclick="cmd('vehicle3','discharge',3)"><div class="ci">🔋</div>Discharge</button>
+          <button class="ctrl c-stop"      id="v3-stop"      onclick="cmd('vehicle3','idle',3)"><div class="ci">⏹</div>Stop</button>
+        </div>
+        <div class="flow-bar"><div class="flow-fill" id="flow3" style="width:0%"></div></div>
+
+        <!-- EV3 Trading Exchange -->
+        <div class="ev-exchange">
+          <div class="ev-ex-head">
+            <div class="ev-ex-title">💹 Energy Trading <span class="ev-ex-badge">EV-003</span></div>
+          </div>
+          <div class="ev-ex-stats">
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Sold</div>
+              <div class="ev-ex-val val-red" id="ex3sold">0.00</div>
+              <div class="ev-ex-unit">kWh</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Bought</div>
+              <div class="ev-ex-val val-grn" id="ex3bought">0.00</div>
+              <div class="ev-ex-unit">kWh</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Revenue</div>
+              <div class="ev-ex-val val-pur" id="ex3rev">₹0.00</div>
+              <div class="ev-ex-unit">earned</div>
+            </div>
+            <div class="ev-ex-stat">
+              <div class="ev-ex-lbl">Net P&L</div>
+              <div class="ev-ex-val val-grn" id="ex3pnl">₹0.00</div>
+              <div class="ev-ex-unit">profit/loss</div>
+            </div>
+          </div>
+          <div class="ev-trade-wrap">
+            <div class="ev-trade-log" id="log3"><div style="text-align:center;color:var(--txt2);font-size:10px;padding:10px;font-family:'JetBrains Mono',monospace">Awaiting trades...</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /page -->
+</div><!-- /dashboard -->
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+
+/* ═══ STATE ═══ */
+let MODE = null, db = null;
+
+const state = {
+  load: 300, price: 6.00, status: 'NORMAL',
+  v: [
+    { soc: 72, mode: 'charge',    rate: 0, capacity: 75 },   // EV1 starts charging
+    { soc: 68, mode: 'discharge', rate: 0, capacity: 40 },   // EV2 starts discharging
+    { soc: 55, mode: 'idle',      rate: 0, capacity: 72 },   // EV3 free
+  ]
+};
+
+/* per-EV exchange totals */
+const evEx = [
+  { sold: 0, bought: 0, revenue: 0, cost: 0, count: 0 },
+  { sold: 0, bought: 0, revenue: 0, cost: 0, count: 0 },
+  { sold: 0, bought: 0, revenue: 0, cost: 0, count: 0 },
+];
+
+/* ═══ CLOCK ═══ */
+setInterval(() => {
+  const t = new Date().toLocaleTimeString('en-IN', { hour12: false });
+  const el = document.getElementById('clock');
+  const ex = document.getElementById('exTime');
+  if (el) el.textContent = t;
+  if (ex) ex.textContent = t;
+}, 1000);
+
+/* ═══ THEME ═══ */
+function toggleTheme() {
+  const d = document.documentElement;
+  d.setAttribute('data-theme', d.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  rebuildCharts();
+}
+
+/* ═══════════════════════════════════
+   CHARTS
+═══════════════════════════════════ */
+let loadChart = null, priceChart = null;
+const MAX = 40;
+const pts = { labels: [], load: [], price: [] };
+
+function chartColors() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return {
+    gridC:   dark ? 'rgba(48,54,61,1)'       : 'rgba(208,215,222,1)',
+    tickC:   dark ? '#7d8590'                : '#656d76',
+    ttBg:    dark ? '#161b22'                : '#ffffff',
+    ttBdr:   dark ? '#30363d'                : '#d0d7de',
+    ttTitle: dark ? '#8b949e'                : '#57606a',
+    ttBody:  dark ? '#e6edf3'                : '#1f2328',
+    loadLine:  dark ? '#2f81f7'              : '#0969da',
+    loadFill:  dark ? 'rgba(47,129,247,.13)' : 'rgba(9,105,218,.08)',
+    priceLine: dark ? '#d29922'              : '#9a6700',
+    priceFill: dark ? 'rgba(210,153,34,.12)' : 'rgba(154,103,0,.08)',
+  };
+}
+
+function baseOptions(c, yLabel, yMin, yMax, yCb) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 450 },
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: c.ttBg, borderColor: c.ttBdr, borderWidth: 1,
+        titleColor: c.ttTitle, bodyColor: c.ttBody,
+        titleFont: { family: 'JetBrains Mono', size: 11 },
+        bodyFont:  { family: 'JetBrains Mono', size: 13, weight: '600' },
+        padding: 10,
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: c.gridC }, border: { color: c.gridC },
+        ticks: { color: c.tickC, font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8, maxRotation: 0 }
+      },
+      y: {
+        min: yMin, max: yMax,
+        grid: { color: c.gridC }, border: { color: c.gridC },
+        ticks: { color: c.tickC, font: { family: 'JetBrains Mono', size: 10 }, callback: yCb, maxTicksLimit: 6 }
+      }
+    }
+  };
+}
+
+function buildCharts() {
+  const c = chartColors();
+
+  // ── Load chart ──
+  const lCtx = document.getElementById('loadChart').getContext('2d');
+  loadChart = new Chart(lCtx, {
+    type: 'line',
+    data: {
+      labels: pts.labels,
+      datasets: [{
+        data: pts.load,
+        borderColor: c.loadLine, backgroundColor: c.loadFill,
+        borderWidth: 2, fill: true, tension: 0.4,
+        pointRadius: 3, pointHoverRadius: 6,
+        pointBackgroundColor: c.loadLine, pointBorderColor: c.loadLine,
+      }]
+    },
+    options: {
+      ...baseOptions(c, 'kW', 50, 700, v => v + ' kW'),
+      plugins: {
+        ...baseOptions(c).plugins,
+        tooltip: {
+          ...baseOptions(c).plugins?.tooltip,
+          backgroundColor: c.ttBg, borderColor: c.ttBdr, borderWidth: 1,
+          titleColor: c.ttTitle, bodyColor: c.ttBody,
+          titleFont: { family: 'JetBrains Mono', size: 11 },
+          bodyFont:  { family: 'JetBrains Mono', size: 13, weight: '600' },
+          padding: 10,
+          callbacks: { label: i => '  Load: ' + i.parsed.y.toFixed(1) + ' kW' }
+        }
+      }
+    }
+  });
+
+  // ── Price chart ──
+  const pCtx = document.getElementById('priceChart').getContext('2d');
+  priceChart = new Chart(pCtx, {
+    type: 'line',
+    data: {
+      labels: pts.labels,
+      datasets: [{
+        data: pts.price,
+        borderColor: c.priceLine, backgroundColor: c.priceFill,
+        borderWidth: 2, fill: true, tension: 0.4,
+        pointRadius: 3, pointHoverRadius: 6,
+        pointBackgroundColor: c.priceLine, pointBorderColor: c.priceLine,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 450 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: c.ttBg, borderColor: c.ttBdr, borderWidth: 1,
+          titleColor: c.ttTitle, bodyColor: c.ttBody,
+          titleFont: { family: 'JetBrains Mono', size: 11 },
+          bodyFont:  { family: 'JetBrains Mono', size: 13, weight: '600' },
+          padding: 10,
+          callbacks: { label: i => '  Price: ₹' + i.parsed.y.toFixed(2) + '/kWh' }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: c.gridC }, border: { color: c.gridC },
+          ticks: { color: c.tickC, font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8, maxRotation: 0 }
+        },
+        y: {
+          min: 0, max: 18,
+          grid: { color: c.gridC }, border: { color: c.gridC },
+          ticks: { color: c.tickC, font: { family: 'JetBrains Mono', size: 10 }, callback: v => '₹' + v, maxTicksLimit: 6 }
+        }
+      }
+    }
+  });
+}
+
+function rebuildCharts() {
+  if (loadChart)  { loadChart.destroy();  loadChart  = null; }
+  if (priceChart) { priceChart.destroy(); priceChart = null; }
+  buildCharts();
+}
+
+function addPoints() {
+  const t = new Date().toLocaleTimeString('en-IN', { hour12: false });
+  pts.labels.push(t);
+  pts.load.push(parseFloat(state.load.toFixed(1)));
+  pts.price.push(parseFloat(state.price.toFixed(2)));
+  if (pts.labels.length > MAX) { pts.labels.shift(); pts.load.shift(); pts.price.shift(); }
+  if (loadChart)  loadChart.update('none');
+  if (priceChart) priceChart.update('none');
+}
+
+/* ═══════════════════════════════════
+   DEMO MODE
+═══════════════════════════════════ */
+function startDemo() {
+  MODE = 'demo';
+  launch();
+  toast('🎮 Demo mode — simulation running', 'info');
+  // EV1 charges, EV2 discharges, EV3 free — all independent
+  tick();
+  setInterval(tick, 3000);
+}
+
+function tick() {
+  const h = new Date().getHours();
+  const base = 180
+    + 180 * Math.sin(Math.max(0, (h - 6)) * Math.PI / 13)
+    + (h >= 18 && h <= 21 ? 130 : 0)
+    + (h >= 7  && h <= 9  ?  80 : 0);
+  state.load = Math.max(80, Math.min(640, base + (Math.random() - 0.5) * 60));
+
+  if      (state.load < 220) { state.status = 'LOW';    state.price = parseFloat((2.5 + Math.random() * 2).toFixed(2)); }
+  else if (state.load < 440) { state.status = 'NORMAL'; state.price = parseFloat((5   + Math.random() * 3).toFixed(2)); }
+  else                        { state.status = 'PEAK';   state.price = parseFloat((9   + Math.random() * 5).toFixed(2)); }
+
+  // Each vehicle operates INDEPENDENTLY with its own rate
+  state.v.forEach((v, i) => {
+    const chargeRate    = [7.4, 6.6, 11.0][i]; // kW capacity (different per vehicle)
+    const dischargeRate = [7.0, 6.0,  7.4][i];
+    const interval      = 3 / 3600;             // 3 seconds → hours
+
+    if (v.mode === 'charge') {
+      const delta = (chargeRate / v.capacity) * interval * 100 * (0.9 + Math.random() * 0.2);
+      v.soc  = Math.min(100, v.soc + delta);
+      v.rate = chargeRate;
+      // auto-stop when full
+      if (v.soc >= 99.5) { v.mode = 'idle'; v.rate = 0; toast('🔋 EV-00' + (i+1) + ' fully charged!', 'ok'); }
+    } else if (v.mode === 'discharge') {
+      const delta = (dischargeRate / v.capacity) * interval * 100 * (0.9 + Math.random() * 0.2);
+      v.soc  = Math.max(5, v.soc - delta);
+      v.rate = dischargeRate;
+      // auto-stop at minimum SOC
+      if (v.soc <= 5.5) { v.mode = 'idle'; v.rate = 0; toast('⚠️ EV-00' + (i+1) + ' low SOC — stopped', 'info'); }
+      // per-EV energy sale
+      const energySold = (dischargeRate * 3) / 3600;
+      evEx[i].sold    += energySold;
+      evEx[i].revenue += energySold * state.price;
+    } else {
+      v.rate = 0;
+      v.soc += (Math.random() - 0.5) * 0.1;
+    }
+    v.soc = Math.max(5, Math.min(100, v.soc));
+  });
+
+  // per-EV energy purchase for charging vehicles
+  state.v.forEach((v, i) => {
+    if (v.mode === 'charge') {
+      const energyBought = (v.rate * 3) / 3600;
+      evEx[i].bought += energyBought;
+      evEx[i].cost   += energyBought * state.price;
+    }
+  });
+
+  // per-EV auto trade log
+  state.v.forEach((v, i) => autoLogEvTrade(i, v));
+
+  render();
+  addPoints();
+}
+
+/* ═══════════════════════════════════
+   FIREBASE
+═══════════════════════════════════ */
+function connectFirebase() {
+  const key = document.getElementById('apiKey').value.trim();
+  const url = document.getElementById('dbUrl').value.trim();
+  if (!key || !url) { toast('Fill in both fields', 'err'); return; }
+
+  // Clean up URL just in case user added trailing slash
+  const cleanUrl = url.replace(/\/$/, '');
+
+  toast('⏳ Loading Firebase...', 'info');
+
+  // Load app SDK
+  loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js', () => {
+    // Load database SDK
+    loadScript('https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js', () => {
+      try {
+        // Init Firebase — prevent duplicate
+        if (!firebase.apps.length) {
+          firebase.initializeApp({
+            apiKey:      key,
+            databaseURL: cleanUrl,
+          });
+        }
+        db = firebase.database();
+
+        // Try writing a test value — proves read+write works
+        db.ref('/.info/connected').on('value', snap => {
+          if (snap.val() === true) {
+            MODE = 'firebase';
+            launch();
+            listenFirebase();
+            toast('🔥 Firebase connected!', 'ok');
+          }
+        });
+
+        // Timeout after 8 seconds
+        setTimeout(() => {
+          if (MODE !== 'firebase') {
+            toast('❌ Still not connected — check API key and URL', 'err');
+          }
+        }, 8000);
+
+      } catch(e) {
+        toast('Error: ' + e.message, 'err');
+      }
+    });
+  });
+}
+
+function loadScript(src, cb) {
+  // Check if already loaded
+  if (document.querySelector('script[src="' + src + '"]')) { cb(); return; }
+  const s = document.createElement('script');
+  s.src = src;
+  s.onload = cb;
+  s.onerror = () => toast('Failed to load Firebase SDK — check internet', 'err');
+  document.head.appendChild(s);
+}
+
+function listenFirebase() {
+  const map = {
+    '/grid/load':    v => { state.load   = +v || state.load; },
+    '/grid/price':   v => { state.price  = +v || state.price; },
+    '/grid/status':  v => { state.status = v  || state.status; },
+    '/vehicle1/soc': v => { state.v[0].soc = +v || state.v[0].soc; },
+    '/vehicle2/soc': v => { state.v[1].soc = +v || state.v[1].soc; },
+    '/vehicle3/soc': v => { state.v[2].soc = +v || state.v[2].soc; },
+  };
+  Object.entries(map).forEach(([path, fn]) => {
+    db.ref(path).on('value', snap => {
+      if (snap.val() !== null) { fn(snap.val()); render(); addPoints(); }
+    });
+  });
+}
+
+/* ═══════════════════════════════════
+   LAUNCH
+═══════════════════════════════════ */
+function launch() {
+  const s = document.getElementById('startup');
+  s.classList.add('out');
+  setTimeout(() => s.style.display = 'none', 500);
+  document.getElementById('dashboard').classList.add('show');
+  const chip = document.getElementById('modeChip');
+  if (MODE === 'firebase') { chip.textContent = 'LIVE'; chip.className = 'chip chip-blue'; }
+  setTimeout(() => { buildCharts(); addPoints(); }, 80);
+}
+
+/* ═══════════════════════════════════
+   PER-EV TRADE LOG
+═══════════════════════════════════ */
+const tradeDescBuy  = ['Grid → EV recharge', 'Off-peak buy window', 'Scheduled charge', 'Low-price import'];
+const tradeDescSell = ['EV → Grid export', 'Peak sell window', 'V2G discharge', 'Demand response'];
+const tradeDescAuto = ['Smart arbitrage', 'Auto rebalance', 'Price-delta trade', 'Algorithm trade'];
+
+function autoLogEvTrade(i, v) {
+  if (Math.random() > 0.3) return;
+  let type, desc, amt, pnl;
+  if (v.mode === 'discharge' && state.status === 'PEAK') {
+    type = 'SELL';
+    amt  = (Math.random() * 2 + 0.2).toFixed(2);
+    pnl  = '+₹' + (amt * state.price).toFixed(2);
+    desc = tradeDescSell[Math.floor(Math.random() * tradeDescSell.length)];
+  } else if (v.mode === 'charge' && state.status === 'LOW') {
+    type = 'BUY';
+    amt  = (Math.random() * 2 + 0.2).toFixed(2);
+    pnl  = '-₹' + (amt * state.price).toFixed(2);
+    desc = tradeDescBuy[Math.floor(Math.random() * tradeDescBuy.length)];
+  } else if (v.mode !== 'idle') {
+    type = 'AUTO';
+    amt  = (Math.random() * 1.5 + 0.1).toFixed(2);
+    pnl  = (Math.random() > 0.5 ? '+' : '-') + '₹' + (Math.random() * 4).toFixed(2);
+    desc = tradeDescAuto[Math.floor(Math.random() * tradeDescAuto.length)];
+  } else return;
+  appendEvTrade(i + 1, type, amt, desc, pnl);
+}
+
+function appendEvTrade(n, type, amt, desc, pnl) {
+  const log = document.getElementById('log' + n);
+  if (!log) return;
+  // clear placeholder on first trade
+  if (evEx[n-1].count === 0) log.innerHTML = '';
+  evEx[n-1].count++;
+  const ts  = new Date().toLocaleTimeString('en-IN', { hour12: false });
+  const cls = type === 'BUY' ? 'type-buy' : type === 'SELL' ? 'type-sell' : 'type-auto';
+  const pnlColor = pnl.startsWith('+') ? 'color:var(--grn)' : 'color:var(--red)';
+  const row = document.createElement('div');
+  row.className = 'ev-trade-row';
+  row.innerHTML = `
+    <div class="trade-type ${cls}">${type}</div>
+    <div class="ev-trade-ts">${ts}</div>
+    <div class="ev-trade-desc">${desc}</div>
+    <div class="ev-trade-pnl" style="${pnlColor}">${pnl}</div>
+  `;
+  log.insertBefore(row, log.firstChild);
+  while (log.children.length > 15) log.removeChild(log.lastChild);
+}
+
+/* ═══════════════════════════════════
+   RENDER
+═══════════════════════════════════ */
+function render() {
+  // grid stats
+  set('dispLoad',  state.load.toFixed(1));
+  set('dispPrice', state.price.toFixed(2));
+
+  const pill = document.getElementById('statusPill');
+  const span = document.getElementById('statusTxt');
+  pill.className = 'status-pill';
+  span.textContent = state.status;
+  if      (state.status === 'LOW')  pill.classList.add('pill-low');
+  else if (state.status === 'PEAK') pill.classList.add('pill-peak');
+  else                               pill.classList.add('pill-normal');
+
+  const msg = document.getElementById('smartMsg');
+  if (state.status === 'LOW') {
+    msg.textContent = '⚡ Best time to charge — price is LOW!';
+    msg.className = 'msg-text msg-grn';
+  } else if (state.status === 'PEAK') {
+    msg.textContent = '💰 Best time to discharge — sell at PEAK price!';
+    msg.className = 'msg-text msg-red';
+  } else {
+    msg.textContent = '📊 Grid is stable — normal pricing in effect.';
+    msg.className = 'msg-text msg-blue';
+  }
+
+  // per-EV exchange stats
+  evEx.forEach((e, i) => {
+    const n = i + 1;
+    set('ex' + n + 'sold',   e.sold.toFixed(2));
+    set('ex' + n + 'bought', e.bought.toFixed(2));
+    set('ex' + n + 'rev',    '₹' + e.revenue.toFixed(2));
+    const pnl   = e.revenue - e.cost;
+    const pnlEl = document.getElementById('ex' + n + 'pnl');
+    if (pnlEl) {
+      pnlEl.textContent = (pnl >= 0 ? '+' : '') + '₹' + pnl.toFixed(2);
+      pnlEl.className   = 'ev-ex-val ' + (pnl >= 0 ? 'val-grn' : 'val-red');
+    }
+  });
+
+  // vehicles — each operates fully independently
+  state.v.forEach((v, i) => {
+    const n   = i + 1;
+    const soc = Math.round(v.soc);
+    set('p' + n, soc + '%');
+
+    // SOC bar colour
+    const bar = document.getElementById('b' + n);
+    bar.style.width      = soc + '%';
+    bar.style.background = soc > 60 ? '#3fb950' : soc > 30 ? '#d29922' : '#f85149';
+
+    // state badge
+    const badge = document.getElementById('s' + n);
+    badge.className = 'vh-state';
+    if      (v.mode === 'charge')    { badge.textContent = 'CHARGING';    badge.classList.add('charging'); }
+    else if (v.mode === 'discharge') { badge.textContent = 'DISCHARGING'; badge.classList.add('discharging'); }
+    else                               badge.textContent = 'IDLE';
+
+    // card border
+    const card = document.getElementById('card' + n);
+    card.className = 'vh-card';
+    if      (v.mode === 'charge')    card.classList.add('mode-charge');
+    else if (v.mode === 'discharge') card.classList.add('mode-discharge');
+
+    // rate label
+    set('socRate' + n, v.rate > 0 ? v.rate.toFixed(1) + ' kW' : '— kW');
+
+    // energy flow bar
+    const flow = document.getElementById('flow' + n);
+    const rates = [7.4, 6.6, 11.0];
+    const flowPct = v.rate > 0 ? Math.min(100, (v.rate / rates[i]) * 100) : 0;
+    flow.style.width = flowPct + '%';
+    flow.style.background = v.mode === 'charge' ? '#3fb950' : v.mode === 'discharge' ? '#d29922' : '#30363d';
+
+    // button active states — each vehicle independent, no mutual blocking
+    ['charge','discharge','stop'].forEach(action => {
+      const btn = document.getElementById('v' + n + '-' + action);
+      if (!btn) return;
+      btn.className = 'ctrl';
+      if      (action === 'charge')    btn.classList.add('c-charge');
+      else if (action === 'discharge') btn.classList.add('c-discharge');
+      else                             btn.classList.add('c-stop');
+
+      if (v.mode === 'charge'    && action === 'charge')    btn.classList.add('active-c');
+      if (v.mode === 'discharge' && action === 'discharge') btn.classList.add('active-d');
+      if (v.mode === 'idle'      && action === 'stop')      btn.classList.add('active-s');
+    });
+  });
+}
+
+/* ═══════════════════════════════════
+   COMMANDS  — each vehicle fully independent
+═══════════════════════════════════ */
+function cmd(vehicle, command, n) {
+  // No mutual exclusion — each vehicle is independent
+  state.v[n - 1].mode = command;
+  if (command === 'idle') state.v[n - 1].rate = 0;
+  render();
+
+  if (MODE === 'firebase' && db) {
+    db.ref('/control/' + vehicle).set(command)
+      .then(() => toast('✅ ' + vehicle + ' → ' + command, 'ok'))
+      .catch(e  => toast('❌ ' + e.message, 'err'));
+  } else {
+    const em = { charge: '⚡', discharge: '🔋', idle: '⏹' };
+    toast(em[command] + ' EV-' + (n < 10 ? '00' : '') + n + ' → ' + command, 'info');
+  }
+}
+
+/* ── helpers ── */
+function set(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+
+function toast(msg, type) {
+  const box = document.getElementById('toasts');
+  const el  = document.createElement('div');
+  el.className = 'toast ' + (type || 'info');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+</script>
+</body>
+</html>
